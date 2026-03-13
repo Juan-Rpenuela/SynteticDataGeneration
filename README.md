@@ -1,65 +1,67 @@
-# Estado del arte con la generación de datos sintéticos
-Hay muchísimos estudios y metodologías sobre esto. La academia y la industria han evolucionado desde el simple muestreo estadístico hasta modelos de Deep Learning. Los enfoques principales estudiados son:
+# State of the Art in Synthetic Data Generation
+There are many studies and methodologies in this area. Academia and industry have evolved from simple statistical sampling to deep learning models. The main approaches studied are:
 
-- Modelos Estadísticos y Cópulas: Se usan Cópulas Gaussianas para modelar la dependencia multivariada entre múltiples columnas. Esto asegura que si la "Edad" sube, el "Salario" o el "Riesgo de Salud" suba de manera correlacionada.
+- Statistical Models and Copulas: Gaussian copulas are used to model multivariate dependencies across columns. This helps preserve realistic relationships, such as higher age being associated with higher income or health risk.
 
-- Redes Generativas Antagónicas (GANs): Estudios como CTGAN (Conditional Tabular GAN) o TVAE son el estado del arte para generar datos tabulares que conservan las distribuciones y correlaciones reales sin copiar los datos originales.
+- Generative Adversarial Networks (GANs): Research such as CTGAN (Conditional Tabular GAN) and TVAE is considered state of the art for generating tabular data that preserves distributions and correlations without copying original records.
 
-- Librerías establecidas: Estudios basados en la librería SDV (Synthetic Data Vault) del MIT detallan cómo evaluar matemáticamente si un dato "parece real".
+- Established libraries: Studies based on the MIT SDV (Synthetic Data Vault) library explain how to evaluate mathematically whether synthetic data is realistic.
 
-## Escenario de ejemplo: Generación de datos sintéticos para un dataset de pacientes
- El dataset generado consta de **30 columnas** que cubren dimensiones demográficas, biométricas, clínicas y administrativas, permitiendo realizar pruebas de estrés en sistemas de salud y análisis de datos sin comprometer la privacidad (HIPAA/GDPR).
+## Example scenario: Synthetic data generation for a patient dataset
+The generated dataset contains **34 columns** covering demographic, visit, biometric, clinical, and administrative dimensions, allowing stress tests in healthcare systems and data analysis without compromising privacy (HIPAA/GDPR).
 
-### 🛠️ Diccionario de Datos y Lógica Estadística
+### Data Dictionary and Statistical Logic
 
-#### 1. Datos Demográficos (Identificación Base)
-| Columna | Tipo | Distribución / Lógica | Descripción |
+#### 1. Demographic and Visit Data (Base Identification)
+| Column | Type | Distribution / Logic | Description |
 | :--- | :--- | :--- | :--- |
-| `patient_id` | String | UUID v4 | Identificador único universal irrepetible. |
-| `edad` | Int | **Gamma** ($\alpha=5, \beta=10$) | Modela una población adulta con pocos ancianos extremos (18-95). |
-| `genero` | Cat | Bernoulli ($p=0.51$) | Probabilidad realista (51% Femenino, 49% Masculino). |
-| `grupo_sanguineo` | Cat | Multinomial | Distribución basada en prevalencia poblacional real. |
-| `estado_civil` | Cat | Multinomial | Condicionado probabilísticamente a la `edad`. |
-| `ingreso_anual` | Float | **Log-Normal** | Refleja la asimetría salarial real (cola a la derecha). |
+| `patient_id` | String | UUID v4 | Globally unique and non-repeating identifier. |
+| `visit_id` | String | UUID v4 | Unique identifier for each medical visit. |
+| `visit_number` | Int | Sequential count | Visit order within the same patient. |
+| `visit_date` | Date | Uniform over year | Synthetic date assigned within the year window. |
+| `visit_type` | Cat | Multinomial | Visit category (Routine, Follow-up, Urgent). |
+| `specialty` | Cat | Multinomial | Clinical specialty assigned for the visit. |
+| `age` | Int | **Gamma** ($\alpha=5, \beta=10$) | Models an adult population with few extreme elderly values (18-95). |
+| `gender` | Cat | Bernoulli ($p=0.51$) | Realistic probability (51% female, 49% male). |
+| `blood_type` | Cat | Multinomial | Distribution based on real population prevalence. |
+| `marital_status` | Cat | Multinomial | Probabilistically conditioned on `age`. |
+| `annual_income_usd` | Float | **Log-Normal** | Captures realistic salary skew (right tail). |
 
-#### 2. Biometría y Signos Vitales (Dependencias Fuertes)
-| Columna | Tipo | Distribución / Lógica | Descripción |
+#### 2. Biometrics and Vital Signs (Strong Dependencies)
+| Column | Type | Distribution / Logic | Description |
 | :--- | :--- | :--- | :--- |
-| `altura_cm` | Float | **Normal** ($\mu_{h}=175, \mu_{m}=162$) | Diferenciada por género. |
-| `peso_kg` | Float | Normal (Relación Altura) | Basado en la altura + ruido blanco gaussiano. |
-| `bmi` | Float | **Fórmula Determinista** | Cálculo médico: $Peso / (Altura/100)^2$. |
-| `presion_sistolica` | Int | Regresión + Ruido | $100 + (0.5 \times Edad) + (1.2 \times BMI) + \epsilon$. |
-| `presion_diastolica` | Int | Proporcional | $0.65 \times Sistolica + \epsilon$. |
-| `frecuencia_card` | Int | **Normal** ($\mu=75, \sigma=12$) | Latidos por minuto en reposo. |
+| `height_cm` | Float | **Normal** ($\mu_{m}=175, \mu_{f}=162$) | Differentiated by gender. |
+| `weight_kg` | Float | Normal (height-related) | Based on height with Gaussian white noise. |
+| `bmi` | Float | **Deterministic Formula** | Medical formula: $Weight / (Height/100)^2$. |
+| `systolic_bp` | Int | Regression + Noise | $100 + (0.5 \times Age) + (1.2 \times BMI) + \epsilon$. |
+| `diastolic_bp` | Int | Proportional | $0.65 \times Systolic + \epsilon$. |
+| `heart_rate` | Int | **Normal** ($\mu=75, \sigma=12$) | Resting heart beats per minute. |
 
-
-
-#### 3. Marcadores de Laboratorio (Complejidad Clínica)
-| Columna | Tipo | Distribución / Lógica | Descripción |
+#### 3. Laboratory Markers (Clinical Complexity)
+| Column | Type | Distribution / Logic | Description |
 | :--- | :--- | :--- | :--- |
-| `glucosa_ayunas` | Float | **Bimodal (Mixture)** | Dos picos: Sanos (90 mg/dL) vs Diabéticos (150 mg/dL). |
-| `colesterol_tot` | Float | Normal | Incrementa según `edad` y `bmi`. |
-| `hdl_colesterol` | Float | Normal | Fracción de colesterol "bueno". |
-| `trigliceridos` | Float | **Log-Normal** | Valores bajos comunes, pocos casos de picos críticos. |
-| `ldl_colesterol` | Float | **Fórmula de Friedewald** | $Col.Total - HDL - (Trigliceridos / 5)$. |
-| `hemoglobina` | Float | Normal | Rangos fisiológicos diferenciados por género. |
-| `creatinina` | Float | Normal | Indicador de salud renal. |
-| `alt_enzima` | Int | **Exponencial** | Niveles bajos normales, saltos bruscos en patologías. |
+| `fasting_glucose` | Float | **Bimodal (Mixture)** | Two peaks: healthy (90 mg/dL) vs diabetic (150 mg/dL). |
+| `total_cholesterol` | Float | Normal | Increases with `age` and `bmi`. |
+| `hdl_cholesterol` | Float | Normal | "Good" cholesterol fraction. |
+| `triglycerides` | Float | **Log-Normal** | Low values are common; critical spikes are rare. |
+| `ldl_cholesterol` | Float | **Friedewald Formula** | $Total Cholesterol - HDL - (Triglycerides / 5)$. |
+| `hemoglobin` | Float | Normal | Physiological ranges differentiated by gender. |
+| `creatinine` | Float | Normal | Kidney health indicator. |
+| `alt_enzyme` | Int | **Exponential** | Low normal levels with abrupt jumps in pathology. |
 
-#### 4. Diagnósticos y Estilo de Vida
-| Columna | Tipo | Distribución / Lógica | Descripción |
+#### 4. Diagnosis and Lifestyle
+| Column | Type | Distribution / Logic | Description |
 | :--- | :--- | :--- | :--- |
-| `fumador` | Bool | Bernoulli ($p=0.20$) | Prevalencia de tabaquismo. |
-| `ejercicio_sem` | Int | **Poisson** ($\lambda=2$) | Conteo de horas de actividad física semanal. |
-| `diabetico` | Bool | Lógica Condicional | `True` si `glucosa_ayunas` > 126 mg/dL. |
-| `hipertenso` | Bool | Lógica Condicional | `True` si `presion_sistolica` > 140 mmHg. |
-| `riesgo_cardio` | Cat | Árbol Lógico | Clasificación (Bajo/Medio/Alto) según multifactores. |
+| `smoker` | Bool | Bernoulli ($p=0.20$) | Smoking prevalence. |
+| `weekly_exercise_hours` | Int | **Poisson** ($\lambda=2$) | Weekly physical activity hours count. |
+| `diabetic` | Bool | Conditional Logic | `True` if `fasting_glucose` > 126 mg/dL. |
+| `hypertensive` | Bool | Conditional Logic | `True` if `systolic_bp` > 140 mmHg. |
+| `cardio_risk` | Cat | Logic Tree | Classification (Low/Medium/High) using multiple factors. |
 
-#### 5. Gestión y Finanzas (Administrativo)
-| Columna | Tipo | Distribución / Lógica | Descripción |
+#### 5. Management and Finance (Administrative)
+| Column | Type | Distribution / Logic | Description |
 | :--- | :--- | :--- | :--- |
-| `visitas_año` | Int | **Poisson** ($\lambda=1.5$) | Frecuencia de uso del servicio médico. |
-| `dias_internado` | Int | **Exponencial** | Estancias cortas frecuentes, largas muy raras. |
-| `tipo_seguro` | Cat | Multinomial | Público, Privado o Particular. |
-| `costo_total_usd` | Float | **Pareto (80/20)** | Distribución de "cola larga" para costos médicos. |
-| `satisfaccion` | Int | Multinomial (1-5) | Inversamente proporcional a `dias_internado`. |
+| `hospitalized_days` | Int | **Exponential** | Short stays are frequent, long stays are rare. |
+| `insurance_type` | Cat | Multinomial | Public, private, or self-pay. |
+| `cost_total_usd` | Float | **Pareto (80/20)** | Long-tail distribution for medical costs. |
+| `satisfaction` | Int | Multinomial (1-5) | Inversely proportional to `hospitalized_days`. |
